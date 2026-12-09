@@ -1,16 +1,17 @@
-# Lab 01 - Dùng Terraform triển khai hạ tầng AWS
+# Lab 01 - Dùng Terraform và CloudFormation triển khai hạ tầng AWS
 
 Môn: NT548 - Công nghệ DevOps và Ứng dụng
 
 ## Giới thiệu
 
-Dùng Terraform để tạo hạ tầng trên AWS (region Singapore `ap-southeast-1`), mỗi dịch vụ viết thành 1 module:
+Tạo hạ tầng trên AWS (region Singapore `ap-southeast-1`) bằng 2 cách: Terraform và CloudFormation.
+Cả 2 bản tạo ra cùng 1 hạ tầng, mỗi dịch vụ viết thành 1 module:
 
 - **VPC** (`10.0.0.0/16`) gồm:
   - Public Subnet `10.0.1.0/24`
   - Private Subnet `10.0.2.0/24`
   - Internet Gateway
-  - Default Security Group (không có rule nào, chặn hết traffic)
+  - Default Security Group (không có rule inbound nào)
 - **Route Tables**:
   - Public Route Table: `0.0.0.0/0` đi qua Internet Gateway
   - Private Route Table: `0.0.0.0/0` đi qua NAT Gateway
@@ -26,103 +27,31 @@ Dùng Terraform để tạo hạ tầng trên AWS (region Singapore `ap-southeas
 
 ```
 labs1/
-├── main.tf                    # khai báo provider AWS và gọi các module
-├── variables.tf               # các biến
-├── outputs.tf                 # in ra ID, IP sau khi tạo
-├── terraform.tfvars.example   # file mẫu để điền biến
-├── modules/
-│   ├── vpc/                   # VPC, subnet, internet gateway, default SG
-│   ├── nat_gateway/           # elastic IP + NAT gateway
-│   ├── route_tables/          # route table public và private
-│   ├── security_groups/       # SG cho public EC2 và private EC2
-│   └── ec2/                   # key pair + 2 EC2
-└── tests/
-    └── verify.sh              # script test
+├── terraform/          # bản Terraform
+│   ├── README.md       # cách chạy bản Terraform
+│   ├── main.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   ├── modules/        # vpc, nat_gateway, route_tables, security_groups, ec2
+│   └── tests/verify.sh
+└── cloudformation/     # bản CloudFormation
+    ├── README.md       # cách chạy bản CloudFormation
+    ├── main.yaml
+    ├── vpc.yaml, nat-gateway.yaml, route-tables.yaml, security-groups.yaml, ec2.yaml
+    └── tests/verify.sh
 ```
-
-## Yêu cầu
-
-- Terraform, AWS CLI (chạy trên Linux hoặc WSL)
-- Tài khoản AWS có quyền tạo VPC, EC2
 
 ## Cách chạy
 
-**Bước 1: cấu hình AWS CLI**
+- Bản Terraform: xem [terraform/README.md](terraform/README.md)
+- Bản CloudFormation: xem [cloudformation/README.md](cloudformation/README.md)
 
-```bash
-aws configure --profile nhom
-```
+Nên chạy từng bản một (chạy xong bản này, xoá đi rồi mới chạy bản kia) để không tốn tiền NAT Gateway gấp đôi.
 
-Nhập Access Key, Secret Key, region `ap-southeast-1`.
+## Test SSH (dùng cho cả 2 bản)
 
-**Bước 2: tạo SSH key**
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/nt548-lab01
-```
-
-**Bước 3: điền biến**
-
-```bash
-cp terraform.tfvars.example terraform.tfvars
-curl https://checkip.amazonaws.com
-```
-
-Sửa `my_ip` trong `terraform.tfvars` thành IP vừa hiện ra, thêm `/32` ở cuối.
-
-**Bước 4: tạo hạ tầng**
-
-```bash
-terraform init
-terraform plan
-terraform apply
-```
-
-**Bước 5: chạy test**
-
-```bash
-bash tests/verify.sh
-```
-
-**Bước 6: xoá hạ tầng khi làm xong**
-
-```bash
-terraform destroy
-```
-
-## Test cases
-
-### Test tự động (`tests/verify.sh`)
-
-Dùng AWS CLI kiểm tra từng resource sau khi tạo:
-
-| Dịch vụ         | Test case                                            | Kết quả mong đợi        |
-| --------------- | ---------------------------------------------------- | ----------------------- |
-| VPC             | TC01 VPC đã được tạo                                 | `available`             |
-|                 | TC02 Public Subnet tự cấp IP public                  | `True`                  |
-|                 | TC03 Private Subnet không cấp IP public              | `False`                 |
-|                 | TC04 Internet Gateway gắn vào VPC                    | ID của VPC              |
-|                 | TC05, TC06 Default SG không có rule inbound/outbound | `0`                     |
-| Route Tables    | TC07 Public RT: `0.0.0.0/0` đi qua Internet Gateway  | ID của Internet Gateway |
-|                 | TC08 Private RT: `0.0.0.0/0` đi qua NAT Gateway      | ID của NAT Gateway      |
-| NAT Gateway     | TC09 NAT Gateway hoạt động                           | `available`             |
-|                 | TC10 NAT Gateway nằm ở Public Subnet                 | ID của Public Subnet    |
-| Security Groups | TC11 Public SG mở port 22                            | `22`                    |
-|                 | TC12 Public SG chỉ cho IP của mình                   | IP của mình             |
-|                 | TC13 Private SG chỉ cho Public SG                    | ID của Public SG        |
-| EC2             | TC14 Public EC2 đang chạy                            | `running`               |
-|                 | TC15 Public EC2 có IP public                         | IP public               |
-|                 | TC16 Private EC2 đang chạy                           | `running`               |
-|                 | TC17 Private EC2 không có IP public                  | `None`                  |
-
-### Test SSH
-
-Lấy IP của 2 máy:
-
-```bash
-terraform output public_ec2_public_ip
-terraform output private_ec2_private_ip
-```
+Lấy IP public của Public EC2 và IP private của Private EC2 từ output của bản đang chạy
+(cách lấy có trong README của từng bản).
 
 **SSH vào Public EC2**
 
@@ -150,18 +79,18 @@ Kết quả: không kết nối được (timeout), vì Private EC2 không có I
 
 **Private EC2 ra được Internet qua NAT**
 
-Sau khi vào được Private EC2 (TC19), chạy:
+Sau khi SSH vào được Private EC2 (bước trên), chạy:
 
 ```bash
 ping -c 3 google.com
 curl https://checkip.amazonaws.com
 ```
 
-Ping được, và IP hiện ra trùng với IP của NAT Gateway (`terraform output nat_public_ip`).
+Ping được, và IP hiện ra trùng với IP của NAT Gateway.
 
 ## Bảo mật
 
 - Public EC2 chỉ cho SSH từ đúng 1 IP (`/32`).
 - Private EC2 không có IP public, chỉ nhận SSH từ Public EC2.
-- Default Security Group không có rule nào.
-- File `terraform.tfvars`, `*.tfstate` không đưa lên GitHub (có trong `.gitignore`).
+- Default Security Group không có rule inbound nào.
+- Các file `terraform.tfvars`, `*.tfstate`, `packaged.yaml` không đưa lên GitHub (có trong `.gitignore`).

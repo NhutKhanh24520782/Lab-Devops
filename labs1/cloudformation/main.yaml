@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: NT548 Lab 1 - VPC, NAT Gateway, Route Tables, Security Groups, EC2
+
+Parameters:
+  MyIp:
+    Type: String
+    Description: IP public cua ban, dang x.x.x.x/32
+  PublicKey:
+    Type: String
+    Description: Noi dung SSH public key
+
+Resources:
+  VpcStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: vpc.yaml
+      Parameters:
+        VpcCidr: 10.0.0.0/16
+        PublicSubnetCidr: 10.0.1.0/24
+        PrivateSubnetCidr: 10.0.2.0/24
+        AvailabilityZone: ap-southeast-1a
+
+  NatGatewayStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: nat-gateway.yaml
+      Parameters:
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+
+  RouteTablesStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: route-tables.yaml
+      Parameters:
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        InternetGatewayId: !GetAtt VpcStack.Outputs.InternetGatewayId
+        NatGatewayId: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+
+  SecurityGroupsStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: security-groups.yaml
+      Parameters:
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        MyIp: !Ref MyIp
+
+  Ec2Stack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ec2.yaml
+      Parameters:
+        PublicKey: !Ref PublicKey
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+        PublicSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PublicSecurityGroupId
+        PrivateSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PrivateSecurityGroupId
+
+Outputs:
+  VpcId:
+    Value: !GetAtt VpcStack.Outputs.VpcId
+  PublicSubnetId:
+    Value: !GetAtt VpcStack.Outputs.PublicSubnetId
+  PrivateSubnetId:
+    Value: !GetAtt VpcStack.Outputs.PrivateSubnetId
+  InternetGatewayId:
+    Value: !GetAtt VpcStack.Outputs.InternetGatewayId
+  DefaultSecurityGroupId:
+    Value: !GetAtt VpcStack.Outputs.DefaultSecurityGroupId
+  NatGatewayId:
+    Value: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+  NatPublicIp:
+    Value: !GetAtt NatGatewayStack.Outputs.NatPublicIp
+  PublicRouteTableId:
+    Value: !GetAtt RouteTablesStack.Outputs.PublicRouteTableId
+  PrivateRouteTableId:
+    Value: !GetAtt RouteTablesStack.Outputs.PrivateRouteTableId
+  PublicSecurityGroupId:
+    Value: !GetAtt SecurityGroupsStack.Outputs.PublicSecurityGroupId
+  PrivateSecurityGroupId:
+    Value: !GetAtt SecurityGroupsStack.Outputs.PrivateSecurityGroupId
+  PublicEc2Id:
+    Value: !GetAtt Ec2Stack.Outputs.PublicEc2Id
+  PublicEc2PublicIp:
+    Value: !GetAtt Ec2Stack.Outputs.PublicEc2PublicIp
+  PrivateEc2Id:
+    Value: !GetAtt Ec2Stack.Outputs.PrivateEc2Id
+  PrivateEc2PrivateIp:
+    Value: !GetAtt Ec2Stack.Outputs.PrivateEc2PrivateIp
