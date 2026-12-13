@@ -5,6 +5,10 @@ skip-check:
   - CKV2_AWS_11
   # Cần outbound 0.0.0.0/0 để Public/Private EC2 ra Internet qua IGW/NAT Gateway kiểm thử
   - CKV_AWS_382
+  # False positive khi tách module: Public/Private SG đã được gắn vào EC2 trong module ec2
+  - CKV2_AWS_5
+  # EC2 không cần IAM Role trong phạm vi bài lab (tránh lỗi thiếu quyền iam:CreateRole trên tài khoản lab)
+  - CKV2_AWS_41
 output: cli
 compact: true
 quiet: true
