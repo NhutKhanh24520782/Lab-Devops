@@ -1,0 +1,10 @@
+framework:
+  - terraform
+skip-check:
+  # VPC Flow Logs nằm ngoài phạm vi hạ tầng cơ bản của Lab 1 & 2
+  - CKV2_AWS_11
+  # Cần outbound 0.0.0.0/0 để Public/Private EC2 ra Internet qua IGW/NAT Gateway kiểm thử
+  - CKV_AWS_382
+output: cli
+compact: true
+quiet: true

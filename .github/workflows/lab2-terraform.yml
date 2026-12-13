@@ -1,0 +1,111 @@
+name: "Lab 2 - Terraform AWS & Checkov"
+
+on:
+  push:
+    branches:
+      - main
+      - lab02
+    paths:
+      - "lab2/**"
+      - ".github/workflows/lab2-terraform.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "lab2/**"
+      - ".github/workflows/lab2-terraform.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Hành động Terraform muốn thực thi"
+        required: true
+        default: "plan"
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+
+permissions:
+  contents: read
+
+env:
+  TF_WORKING_DIR: lab2/terraform
+  AWS_REGION: ap-southeast-1
+
+jobs:
+  security-and-validate:
+    name: "Terraform Validate & Checkov Scan"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.9.0"
+
+      - name: Terraform Format Check
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init (no backend)
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform init -backend=false
+
+      - name: Terraform Validate
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform validate
+
+      - name: Run Checkov Security & Compliance Scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: ${{ env.TF_WORKING_DIR }}
+          framework: terraform
+          config_file: ${{ env.TF_WORKING_DIR }}/.checkov.yml
+          soft_fail: false
+
+  deploy:
+    name: "Terraform Plan / Apply / Destroy"
+    needs: security-and-validate
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+    env:
+      TF_VAR_region: ${{ env.AWS_REGION }}
+      TF_VAR_my_ip: ${{ secrets.MY_IP }}
+      TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.9.0"
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Plan
+        if: github.event_name == 'push' || inputs.action == 'plan' || inputs.action == 'apply'
+        run: terraform plan -no-color
+
+      - name: Terraform Apply
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.action == 'apply')
+        run: terraform apply -auto-approve -no-color
+
+      - name: Terraform Destroy
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
+        run: terraform destroy -auto-approve -no-color
