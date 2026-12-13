@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - lab02
     paths:
       - "lab2/**"
       - ".github/workflows/lab2-terraform.yml"
