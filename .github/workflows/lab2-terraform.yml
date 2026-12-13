@@ -74,7 +74,7 @@ jobs:
       run:
         working-directory: ${{ env.TF_WORKING_DIR }}
     env:
-      TF_VAR_region: ${{ env.AWS_REGION }}
+      TF_VAR_region: ap-southeast-1
       TF_VAR_my_ip: ${{ secrets.MY_IP }}
       TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
 
