@@ -44,7 +44,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "~1.9.0"
+          terraform_version: "~1.11.0"
 
       - name: Terraform Format Check
         working-directory: ${{ env.TF_WORKING_DIR }}
@@ -93,10 +93,15 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "~1.9.0"
+          terraform_version: "~1.11.0"
 
       - name: Terraform Init
-        run: terraform init
+        run: |
+          if [ -n "${{ secrets.TF_STATE_BUCKET }}" ]; then
+            terraform init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+          else
+            terraform init
+          fi
 
       - name: Terraform Plan
         if: github.event_name == 'push' || inputs.action == 'plan' || inputs.action == 'apply'
