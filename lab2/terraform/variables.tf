@@ -24,5 +24,5 @@ variable "ssh_public_key" {
 variable "public_key_path" {
   description = "Đường dẫn tới SSH public key khi chạy local (dùng nếu ssh_public_key rỗng)"
   type        = string
-  default     = "~/.ssh/nt548-lab01.pub"
+  default     = "D:/key.pub"
 }

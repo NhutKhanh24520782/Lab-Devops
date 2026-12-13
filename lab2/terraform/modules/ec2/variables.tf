@@ -7,7 +7,7 @@ variable "ssh_public_key" {
 variable "public_key_path" {
   description = "Đường dẫn tới SSH public key (dùng khi chạy local)"
   type        = string
-  default     = "~/.ssh/nt548-lab01.pub"
+  default     = "D:/key.pub"
 }
 
 variable "public_subnet_id" {
