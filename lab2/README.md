@@ -29,6 +29,7 @@ lab2/
 └── terraform/
     ├── .checkov.yml             # Cấu hình Checkov
     ├── .gitignore
+    ├── backend.tf               # Cấu hình lưu Terraform state trên AWS S3
     ├── main.tf                  # Khai báo provider AWS và gọi 5 modules
     ├── variables.tf
     ├── outputs.tf
@@ -74,8 +75,9 @@ Vào **Settings → Secrets and variables → Actions → New repository secret*
 | `AWS_SECRET_ACCESS_KEY` | AWS Secret Key tương ứng | `...` |
 | `MY_IP` | IP public được phép SSH vào Public EC2 | `203.113.x.x/32` |
 | `SSH_PUBLIC_KEY` | Nội dung file `~/.ssh/nt548-lab01.pub` | `ssh-ed25519 AAAA...` |
+| `TF_STATE_BUCKET` | *(Tùy chọn)* Tên S3 bucket lưu state (ghi đè `bucket` trong `backend.tf`) | `nt548-lab2-state-mssv` |
 
-> **Lưu ý về Terraform State trong CI:** Mặc định cấu hình dùng local state để chạy được ngay không cần chuẩn bị trước S3 bucket. Nếu muốn lưu state lâu dài giữa các lần chạy GitHub Actions (để `destroy` được từ CI), hãy tạo một S3 bucket và thêm block `backend "s3"` vào `lab2/terraform/main.tf`.
+> **Lưu ý về Terraform State trên S3 (`backend.tf`):** State được lưu từ xa trên S3 (`encrypt = true`) và dùng cơ chế khóa state trực tiếp trên S3 (`use_lockfile = true`, yêu cầu Terraform `>= 1.10.0`). Trước khi chạy, hãy tạo sẵn S3 bucket rồi điền tên bucket vào `lab2/terraform/backend.tf` hoặc truyền qua GitHub Secret `TF_STATE_BUCKET`.
 
 ## Chạy kiểm tra local (tùy chọn)
 
