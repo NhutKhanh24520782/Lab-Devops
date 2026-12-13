@@ -53,7 +53,7 @@ Mã nguồn Terraform trong `lab2/terraform` được chuẩn hóa để vượt
 - **Default Security Group** không có rule inbound/outbound (`CKV2_AWS_12`).
 - Các ngoại lệ có chủ đích theo phạm vi bài lab (có chú thích lý do rõ ràng):
   - `CKV_AWS_88` (inline trong `modules/ec2/main.tf`): Public EC2 cần Public IP làm bastion SSH.
-  - `CKV2_AWS_11`, `CKV_AWS_382` (trong `.checkov.yml`): không tạo VPC Flow Logs và cho phép outbound `0.0.0.0/0` để test kết nối Internet/NAT.
+  - `CKV2_AWS_11`, `CKV_AWS_382`, `CKV2_AWS_5`, `CKV2_AWS_41` (trong `.checkov.yml`): không tạo VPC Flow Logs / IAM Role cho EC2 trong phạm vi bài lab, cho phép outbound `0.0.0.0/0` để test NAT/Internet, và bỏ qua false positive `CKV2_AWS_5` do tách module (`security_groups` đã gắn vào `ec2`).
 
 ## Cấu hình GitHub Actions
 
