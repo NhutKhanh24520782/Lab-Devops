@@ -112,18 +112,23 @@ pipeline {
                 stage('SonarQube Analysis') {
                     steps {
                         script {
-                            def scannerHome = tool "${SONAR_SCANNER_TOOL}"
+                            def scannerHome = tool name: "${SONAR_SCANNER_TOOL}",
+                                                type: 'hudson.plugins.sonar.SonarRunnerInstallation'
 
                             withSonarQubeEnv("${SONARQUBE_SERVER}") {
                                 sh """
                                     set -eu
 
+                                    echo "Starting SonarQube Analysis..."
+
                                     "${scannerHome}/bin/sonar-scanner" \
                                         -Dsonar.projectKey="${SONAR_PROJECT_KEY}" \
                                         -Dsonar.projectName="Online Boutique" \
                                         -Dsonar.projectBaseDir="${MICROSERVICES_DIR}" \
-                                        -Dsonar.sources=src \
+                                        -Dsonar.sources=. \
                                         -Dsonar.sourceEncoding=UTF-8
+
+                                    echo "SonarQube Analysis completed."
                                 """
                             }
                         }
@@ -189,30 +194,19 @@ pipeline {
                         sh '''
                             set -eu
 
-                            AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
-                                --query Account \
-                                --output text)
-
-                            ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-
                             SERVICES="
-                            adservice
-                            cartservice
-                            checkoutservice
-                            currencyservice
-                            emailservice
-                            frontend
-                            paymentservice
-                            productcatalogservice
-                            recommendationservice
-                            shippingservice
+                            vote
+                            result
+                            worker
                             "
 
                             for service in $SERVICES; do
 
-                                IMAGE="${ECR_REGISTRY}/${ECR_REPOSITORY_PREFIX}/${service}:${IMAGE_TAG}"
+                                IMAGE="${service}:${IMAGE_TAG}"
 
-                                echo "Scanning image: $IMAGE"
+                                echo "=========================================="
+                                echo "Scanning local image: $IMAGE"
+                                echo "=========================================="
 
                                 trivy image \
                                     --severity HIGH,CRITICAL \
