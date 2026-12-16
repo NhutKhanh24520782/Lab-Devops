@@ -1,0 +1,2 @@
+aws_profile = "nhom"
+my_ip       = "1.2.3.4/32"

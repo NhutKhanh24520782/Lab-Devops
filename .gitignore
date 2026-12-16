@@ -1,2 +1,32 @@
-certs/*
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CloudFormation
+packaged.yaml
+
+# Checkov / Security scan outputs
+results.sarif
+
+# SSH keys & credentials
+*.pem
+*.pub
+.env
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 keys/*
+certs/*

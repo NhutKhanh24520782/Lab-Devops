@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Key pair, public EC2 and private EC2
+
+Parameters:
+  PublicKey:
+    Type: String
+  PublicSubnetId:
+    Type: String
+  PrivateSubnetId:
+    Type: String
+  PublicSecurityGroupId:
+    Type: String
+  PrivateSecurityGroupId:
+    Type: String
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName: lab1-cfn-key
+      PublicKeyMaterial: !Ref PublicKey
+
+  PublicEc2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t3.micro
+      KeyName: !Ref KeyPair
+      SubnetId: !Ref PublicSubnetId
+      SecurityGroupIds:
+        - !Ref PublicSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: lab1-cfn-public-ec2
+
+  PrivateEc2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t3.micro
+      KeyName: !Ref KeyPair
+      SubnetId: !Ref PrivateSubnetId
+      SecurityGroupIds:
+        - !Ref PrivateSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: lab1-cfn-private-ec2
+
+Outputs:
+  PublicEc2Id:
+    Value: !Ref PublicEc2
+  PublicEc2PublicIp:
+    Value: !GetAtt PublicEc2.PublicIp
+  PrivateEc2Id:
+    Value: !Ref PrivateEc2
+  PrivateEc2PrivateIp:
+    Value: !GetAtt PrivateEc2.PrivateIp

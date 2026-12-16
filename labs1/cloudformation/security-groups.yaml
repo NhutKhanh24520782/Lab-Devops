@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Security Groups for the public EC2 and the private EC2
+
+Parameters:
+  VpcId:
+    Type: String
+  MyIp:
+    Type: String
+
+Resources:
+  PublicSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: lab1-cfn-public-ec2-sg
+      GroupDescription: Allow SSH only from my IP
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref MyIp
+      Tags:
+        - Key: Name
+          Value: lab1-cfn-public-ec2-sg
+
+  PrivateSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: lab1-cfn-private-ec2-sg
+      GroupDescription: Allow SSH only from the public EC2
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !GetAtt PublicSecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: lab1-cfn-private-ec2-sg
+
+Outputs:
+  PublicSecurityGroupId:
+    Value: !GetAtt PublicSecurityGroup.GroupId
+  PrivateSecurityGroupId:
+    Value: !GetAtt PrivateSecurityGroup.GroupId
