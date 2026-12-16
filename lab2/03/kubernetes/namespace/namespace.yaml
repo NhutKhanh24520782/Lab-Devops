@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: microservice
+  labels:
+    name: lab02
+    app: online-boutique
+    environment: lab02
+    managed-by: NT548-Lab02
