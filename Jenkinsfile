@@ -99,7 +99,7 @@ pipeline {
 
                                 docker compose \
                                     -f "$MICROSERVICES_DIR/docker-compose.yaml" \
-                                    config -q
+                                    build
 
                                 kubectl kustomize "$K8S_BASE_DIR" >/dev/null
 
