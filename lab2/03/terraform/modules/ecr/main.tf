@@ -34,10 +34,10 @@ resource "aws_ecr_lifecycle_policy" "this" {
         rulePriority = 1
         description  = "Keep the last ${var.image_retention_count} tagged images."
         selection = {
-          tagStatus   = "tagged"
+          tagStatus     = "tagged"
           tagPrefixList = ["v", "sha-"]
-          countType   = "imageCountMoreThan"
-          countNumber = var.image_retention_count
+          countType     = "imageCountMoreThan"
+          countNumber   = var.image_retention_count
         }
         action = { type = "expire" }
       },
