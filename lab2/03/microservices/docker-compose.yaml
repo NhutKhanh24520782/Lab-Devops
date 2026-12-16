@@ -1,97 +1,70 @@
 services:
-  emailservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}email-service:${IMAGE_TAG}
+  # Voting application (Python)
+  vote:
+    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}vote:${IMAGE_TAG:-latest}
     build:
-      context: ./services/emailservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  productcatalogservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}product-catalog-service:${IMAGE_TAG}
-    build:
-      context: ./services/productcatalogservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  recommendationservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}recommendation-service:${IMAGE_TAG}
-    build:
-      context: ./services/recommendationservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  shoppingassistantservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}shopping-assistant-service:${IMAGE_TAG}
-    build:
-      context: ./services/shoppingassistantservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  shippingservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}shipping-service:${IMAGE_TAG}
-    build:
-      context: ./services/shippingservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  checkoutservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}checkout-service:${IMAGE_TAG}
-    build:
-      context: ./services/checkoutservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  paymentservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}payment-service:${IMAGE_TAG}
-    build:
-      context: ./services/paymentservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  currencyservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}currency-service:${IMAGE_TAG}
-    build:
-      context: ./services/currencyservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
-
-  cartservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}cart-service:${IMAGE_TAG}
-    build:
-      context: ./services/cartservice/src
+      context: ./services/vote
       dockerfile: Dockerfile
-      platforms:
-        - linux/amd64
-        - linux/arm64
+    ports:
+      - "8082:80"
+    depends_on:
+      redis:
+        condition: service_started
+    networks:
+      - voting-network
 
-  frontend:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}frontend:${IMAGE_TAG}
+  # Result application (Node.js)
+  result:
+    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}result:${IMAGE_TAG:-latest}
     build:
-      context: ./services/frontend
-      platforms:
-        - linux/amd64
-        - linux/arm64
+      context: ./services/result
+      dockerfile: Dockerfile
+    ports:
+      - "8083:80"
+    depends_on:
+      db:
+        condition: service_started
+    networks:
+      - voting-network
 
-  adservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}ad-service:${IMAGE_TAG}
+  # Background worker (.NET)
+  worker:
+    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}worker:${IMAGE_TAG:-latest}
     build:
-      context: ./services/adservice
-      platforms:
-        - linux/amd64
-        - linux/arm64
+      context: ./services/worker
+      dockerfile: Dockerfile
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_started
+    networks:
+      - voting-network
 
-  loadgenerator:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}load-generator:${IMAGE_TAG}
-    build:
-      context: ./services/loadgenerator
-      platforms:
-        - linux/amd64
-        - linux/arm64
+  # Redis
+  redis:
+    image: redis:alpine
+    volumes:
+      - redis-data:/data
+    networks:
+      - voting-network
+
+  # PostgreSQL
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: votes
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - voting-network
+
+volumes:
+  redis-data:
+  postgres-data:
+
+networks:
+  voting-network:
+    driver: bridge
