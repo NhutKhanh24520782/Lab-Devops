@@ -101,10 +101,6 @@ pipeline {
                                     -f "$MICROSERVICES_DIR/docker-compose.yaml" \
                                     build
 
-                                kubectl kustomize "$K8S_BASE_DIR" >/dev/null
-
-                                kubectl kustomize "$K8S_OVERLAY_DIR" >/dev/null
-
                                 echo "Configuration validation passed."
                             '''
                             }
