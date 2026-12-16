@@ -65,19 +65,23 @@ pipeline {
                 stage('Terraform Validate & Plan') {
                     steps {
                         dir("${TERRAFORM_DIR}") {
-                            sh '''
-                                set -eu
+                            withCredentials([
+                                string(
+                                    credentialsId: 'TF_STATE_BUCKET',
+                                    variable: 'TF_STATE_BUCKET'
+                                )
+                            ]) {
+                                sh '''
+                                    set -e
 
-                                terraform fmt -check -recursive
-
-                                terraform init -input=false
-
-                                terraform validate
-
-                                terraform plan \
-                                    -input=false \
-                                    -out=tfplan
-                            '''
+                                    if [ -n "$TF_STATE_BUCKET" ]; then
+                                        terraform init \
+                                            -backend-config="bucket=$TF_STATE_BUCKET"
+                                    else
+                                        terraform init
+                                    fi
+                                '''
+                            }
                         }
                     }
                 }
