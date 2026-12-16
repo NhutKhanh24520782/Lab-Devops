@@ -89,19 +89,26 @@ pipeline {
                 // 3. VALIDATE DOCKER COMPOSE & KUSTOMIZE
                 stage('Build Configuration Validation') {
                     steps {
-                        sh '''
-                            set -eu
+                        script  {
+                             withEnv([
+                                'IMAGE_PREFIX=',
+                                'IMAGE_TAG=test'
+                            ]){
+                                sh '''
+                                set -eu
 
-                            docker compose \
-                                -f "$MICROSERVICES_DIR/docker-compose.yaml" \
-                                config -q
+                                docker compose \
+                                    -f "$MICROSERVICES_DIR/docker-compose.yaml" \
+                                    config -q
 
-                            kubectl kustomize "$K8S_BASE_DIR" >/dev/null
+                                kubectl kustomize "$K8S_BASE_DIR" >/dev/null
 
-                            kubectl kustomize "$K8S_OVERLAY_DIR" >/dev/null
+                                kubectl kustomize "$K8S_OVERLAY_DIR" >/dev/null
 
-                            echo "Configuration validation passed."
-                        '''
+                                echo "Configuration validation passed."
+                            '''
+                            }
+                        }
                     }
                 }
 
