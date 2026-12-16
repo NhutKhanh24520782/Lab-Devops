@@ -1,0 +1,97 @@
+services:
+  emailservice:
+    image: ${IMAGE_PREFIX}/email-service:${IMAGE_TAG}
+    build:
+      context: ./services/emailservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  productcatalogservice:
+    image: ${IMAGE_PREFIX}/product-catalog-service:${IMAGE_TAG}
+    build:
+      context: ./services/productcatalogservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  recommendationservice:
+    image: ${IMAGE_PREFIX}/recommendation-service:${IMAGE_TAG}
+    build:
+      context: ./services/recommendationservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  shoppingassistantservice:
+    image: ${IMAGE_PREFIX}/shopping-assistant-service:${IMAGE_TAG}
+    build:
+      context: ./services/shoppingassistantservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  shippingservice:
+    image: ${IMAGE_PREFIX}/shipping-service:${IMAGE_TAG}
+    build:
+      context: ./services/shippingservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  checkoutservice:
+    image: ${IMAGE_PREFIX}/checkout-service:${IMAGE_TAG}
+    build:
+      context: ./services/checkoutservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  paymentservice:
+    image: ${IMAGE_PREFIX}/payment-service:${IMAGE_TAG}
+    build:
+      context: ./services/paymentservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  currencyservice:
+    image: ${IMAGE_PREFIX}/currency-service:${IMAGE_TAG}
+    build:
+      context: ./services/currencyservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  cartservice:
+    image: ${IMAGE_PREFIX}/cart-service:${IMAGE_TAG}
+    build:
+      context: ./services/cartservice/src
+      dockerfile: Dockerfile
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  frontend:
+    image: ${IMAGE_PREFIX}/frontend:${IMAGE_TAG}
+    build:
+      context: ./services/frontend
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  adservice:
+    image: ${IMAGE_PREFIX}/ad-service:${IMAGE_TAG}
+    build:
+      context: ./services/adservice
+      platforms:
+        - linux/amd64
+        - linux/arm64
+
+  loadgenerator:
+    image: ${IMAGE_PREFIX}/load-generator:${IMAGE_TAG}
+    build:
+      context: ./services/loadgenerator
+      platforms:
+        - linux/amd64
+        - linux/arm64
