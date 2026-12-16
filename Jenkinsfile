@@ -22,7 +22,7 @@ pipeline {
         // SonarQube
         SONARQUBE_SERVER   = 'SonarQube'
         SONAR_PROJECT_KEY  = 'sonar.projectKey=NT548-Lab02'
-        SONAR_SCANNER_TOOL = 'SonarScanner'
+        SONAR_SCANNER_TOOL = 'SonarQubeScanner'
     }
 
     options {
