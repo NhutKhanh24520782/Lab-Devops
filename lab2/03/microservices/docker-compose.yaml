@@ -48,7 +48,7 @@ services:
         - linux/arm64
 
   paymentservice:
-    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}payment-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX:+${IMAGE_PREFIX}/}/payment-service:${IMAGE_TAG}
     build:
       context: ./services/paymentservice
       platforms:
