@@ -1,98 +1,60 @@
-# =============================================================================
-# Local values — computed from variables, not repeated in every resource block
-# =============================================================================
+terraform {
+  required_version = ">= 1.10.0"
 
-locals {
-  # Consistent name prefix for all resources
-  name_prefix = "${var.project_name}-${var.environment}"
-
-  # Two AZs in the target region
-  azs = ["${var.aws_region}a", "${var.aws_region}b"]
-
-  # ECR repositories required by the project
-  ecr_repos = [
-    "email-service",
-    "product-catalog-service",
-    "recommendation-service",
-    "shopping-assistant-service",
-    "shipping-service",
-    "checkout-service",
-    "payment-service",
-    "currency-service",
-    "cart-service",
-    "frontend",
-    "ad-service",
-    "load-generator",
-  ]
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
 }
 
-# =============================================================================
-# Data sources
-# =============================================================================
-
-# Retrieve the caller's AWS account ID at plan time (used in IAM ARNs)
-data "aws_caller_identity" "current" {}
-
-# EKS-optimised AL2023 AMI (used implicitly by the managed node group)
-data "aws_eks_cluster_auth" "this" {
-  name = module.eks.cluster_name
+provider "aws" {
+  region  = var.region
+  profile = var.aws_profile
 }
-
-# =============================================================================
-# VPC
-# =============================================================================
 
 module "vpc" {
   source = "./modules/vpc"
 
-  name_prefix          = local.name_prefix
-  vpc_cidr             = var.vpc_cidr
-  public_subnet_cidrs  = var.public_subnet_cidrs
-  private_subnet_cidrs = var.private_subnet_cidrs
-  azs                  = local.azs
+  vpc_cidr            = "10.0.0.0/16"
+  public_subnet_cidr  = "10.0.1.0/24"
+  private_subnet_cidr = "10.0.2.0/24"
+  availability_zone   = "ap-southeast-1a"
 }
 
-# =============================================================================
-# EKS cluster + node group
-# =============================================================================
+module "nat_gateway" {
+  source = "./modules/nat_gateway"
 
-module "eks" {
-  source = "./modules/eks"
+  public_subnet_id = module.vpc.public_subnet_id
 
-  name_prefix        = local.name_prefix
-  kubernetes_version = var.kubernetes_version
-
-  # Networking
-  vpc_id             = module.vpc.vpc_id
-  private_subnet_ids = module.vpc.private_subnet_ids
-  public_subnet_ids  = module.vpc.public_subnet_ids
-
-  # Node group sizing
-  node_instance_type = var.node_instance_type
-  node_desired_count = var.node_desired_count
-  node_min_count     = var.node_min_count
-  node_max_count     = var.node_max_count
+  depends_on = [module.vpc]
 }
 
-# =============================================================================
-# ECR repositories (one per service image)
-# =============================================================================
+module "route_tables" {
+  source = "./modules/route_tables"
 
-module "ecr" {
-  source = "./modules/ecr"
-
-  repositories          = local.ecr_repos
-  image_retention_count = var.ecr_image_retention_count
+  vpc_id              = module.vpc.vpc_id
+  internet_gateway_id = module.vpc.internet_gateway_id
+  nat_gateway_id      = module.nat_gateway.nat_gateway_id
+  public_subnet_id    = module.vpc.public_subnet_id
+  private_subnet_id   = module.vpc.private_subnet_id
 }
 
-# =============================================================================
-# IAM — IRSA for the AWS Load Balancer Controller
-# =============================================================================
+module "security_groups" {
+  source = "./modules/security_groups"
 
-# Inline policy document — permits the ALB controller to manage load balancers.
-# Sourced from the official AWS docs for the LBC.
-resource "aws_iam_policy" "alb_controller" {
-  name        = "${local.name_prefix}-alb-controller-policy"
-  description = "Permissions for the AWS Load Balancer Controller running in EKS."
-  policy      = file("${path.module}/policies/alb-controller-policy.json")
+  vpc_id = module.vpc.vpc_id
+  my_ip  = var.my_ip
+}
+
+module "ec2" {
+  source = "./modules/ec2"
+
+  ssh_public_key    = var.ssh_public_key
+  public_key_path   = var.public_key_path
+  public_subnet_id  = module.vpc.public_subnet_id
+  private_subnet_id = module.vpc.private_subnet_id
+  public_sg_id      = module.security_groups.public_sg_id
+  private_sg_id     = module.security_groups.private_sg_id
 }

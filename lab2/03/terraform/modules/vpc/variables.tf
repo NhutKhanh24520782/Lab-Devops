@@ -1,24 +1,19 @@
-variable "name_prefix" {
-  description = "Prefix applied to every resource name."
-  type        = string
-}
-
 variable "vpc_cidr" {
-  description = "IPv4 CIDR block for the VPC."
+  description = "Dải IP của VPC"
   type        = string
 }
 
-variable "public_subnet_cidrs" {
-  description = "List of CIDR blocks for public subnets (one per AZ)."
-  type        = list(string)
+variable "public_subnet_cidr" {
+  description = "Dải IP của Public Subnet"
+  type        = string
 }
 
-variable "private_subnet_cidrs" {
-  description = "List of CIDR blocks for private subnets (one per AZ)."
-  type        = list(string)
+variable "private_subnet_cidr" {
+  description = "Dải IP của Private Subnet"
+  type        = string
 }
 
-variable "azs" {
-  description = "List of Availability Zone names to use (must match subnet count)."
-  type        = list(string)
+variable "availability_zone" {
+  description = "Availability Zone chứa 2 subnet"
+  type        = string
 }

@@ -1,57 +1,59 @@
-# =============================================================================
-# Outputs — values consumed by other tools (kubectl, Helm, CI/CD scripts)
-# =============================================================================
-
-# --- VPC ---
-
 output "vpc_id" {
-  description = "ID of the project VPC."
-  value       = module.vpc.vpc_id
+  value = module.vpc.vpc_id
 }
 
-output "private_subnet_ids" {
-  description = "IDs of the two private subnets (EKS nodes run here)."
-  value       = module.vpc.private_subnet_ids
+output "public_subnet_id" {
+  value = module.vpc.public_subnet_id
 }
 
-output "public_subnet_ids" {
-  description = "IDs of the two public subnets (ALB, NAT Gateway)."
-  value       = module.vpc.public_subnet_ids
+output "private_subnet_id" {
+  value = module.vpc.private_subnet_id
 }
 
-# --- EKS ---
-
-output "cluster_name" {
-  description = "Name of the EKS cluster."
-  value       = module.eks.cluster_name
+output "internet_gateway_id" {
+  value = module.vpc.internet_gateway_id
 }
 
-output "cluster_endpoint" {
-  description = "HTTPS endpoint of the EKS API server."
-  value       = module.eks.cluster_endpoint
+output "default_sg_id" {
+  value = module.vpc.default_sg_id
 }
 
-output "cluster_certificate_authority_data" {
-  description = "Base64-encoded certificate authority data for the cluster."
-  value       = module.eks.cluster_certificate_authority_data
-  sensitive   = true
+output "nat_gateway_id" {
+  value = module.nat_gateway.nat_gateway_id
 }
 
-output "node_group_role_arn" {
-  description = "IAM role ARN of the EKS managed node group."
-  value       = module.eks.node_group_role_arn
+output "nat_public_ip" {
+  value = module.nat_gateway.nat_public_ip
 }
 
-# --- ECR ---
-
-output "ecr_repository_urls" {
-  description = "Map of service name → ECR repository URL."
-  value       = module.ecr.repository_urls
+output "public_route_table_id" {
+  value = module.route_tables.public_route_table_id
 }
 
-# --- Convenience: kubeconfig update command ---
+output "private_route_table_id" {
+  value = module.route_tables.private_route_table_id
+}
 
-output "kubeconfig_command" {
-  description = "Run this command to update ~/.kube/config for kubectl access."
-  value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${module.eks.cluster_name}"
+output "public_sg_id" {
+  value = module.security_groups.public_sg_id
+}
+
+output "private_sg_id" {
+  value = module.security_groups.private_sg_id
+}
+
+output "public_ec2_id" {
+  value = module.ec2.public_ec2_id
+}
+
+output "public_ec2_public_ip" {
+  value = module.ec2.public_ec2_public_ip
+}
+
+output "private_ec2_id" {
+  value = module.ec2.private_ec2_id
+}
+
+output "private_ec2_private_ip" {
+  value = module.ec2.private_ec2_private_ip
 }

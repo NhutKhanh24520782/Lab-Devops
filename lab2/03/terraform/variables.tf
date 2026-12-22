@@ -1,85 +1,28 @@
-# =============================================================================
-# Root variables
-# =============================================================================
-
-# --- Project identity ---
-
-variable "project_name" {
-  description = "Short name for the project; used in resource names and tags."
-  type        = string
-  default     = "NT548"
-}
-
-variable "environment" {
-  description = "Deployment environment (dev | staging | prod)."
-  type        = string
-  default     = "dev"
-}
-
-# --- AWS ---
-
-variable "aws_region" {
-  description = "AWS region to deploy all resources into."
+variable "region" {
+  description = "Region AWS (Singapore)"
   type        = string
   default     = "ap-southeast-1"
 }
 
-# --- VPC ---
-
-variable "vpc_cidr" {
-  description = "IPv4 CIDR block for the VPC."
+variable "aws_profile" {
+  description = "Tên profile AWS CLI khi chạy local (để null khi chạy trên GitHub Actions)"
   type        = string
-  default     = "10.0.0.0/16"
+  default     = null
 }
 
-variable "public_subnet_cidrs" {
-  description = "CIDR blocks for the two public subnets (one per AZ)."
-  type        = list(string)
-  default     = ["10.0.1.0/24", "10.0.2.0/24"]
-}
-
-variable "private_subnet_cidrs" {
-  description = "CIDR blocks for the two private subnets (one per AZ)."
-  type        = list(string)
-  default     = ["10.0.10.0/24", "10.0.20.0/24"]
-}
-
-# --- EKS ---
-
-variable "kubernetes_version" {
-  description = "Kubernetes version for the EKS cluster."
+variable "my_ip" {
+  description = "IP public được phép SSH vào Public EC2, dạng x.x.x.x/32"
   type        = string
-  default     = "1.33"
 }
 
-variable "node_instance_type" {
-  description = "EC2 instance type for the EKS managed node group."
+variable "ssh_public_key" {
+  description = "Nội dung SSH public key (dùng trong GitHub Actions qua Secrets)"
   type        = string
-  default     = "t3.medium"
+  default     = ""
 }
 
-variable "node_desired_count" {
-  description = "Desired number of worker nodes."
-  type        = number
-  default     = 2
-}
-
-variable "node_min_count" {
-  description = "Minimum number of worker nodes."
-  type        = number
-  default     = 1
-}
-
-variable "node_max_count" {
-  description = "Maximum number of worker nodes."
-  type        = number
-  default     = 3
-}
-
-# --- ECR ---
-
-variable "ecr_image_retention_count" {
-  description = "Number of images to keep per ECR repository (lifecycle policy)."
-  type        = number
-  default     = 10
+variable "public_key_path" {
+  description = "Đường dẫn tới SSH public key khi chạy local (dùng nếu ssh_public_key rỗng)"
+  type        = string
+  default     = "D:/key.pub"
 }
