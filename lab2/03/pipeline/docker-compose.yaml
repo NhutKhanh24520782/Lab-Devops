@@ -48,7 +48,6 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - jenkins-cacerts:/cacerts:ro
-      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       JAVA_OPTS: >-
         -Djavax.net.ssl.trustStore=/cacerts/cacerts
@@ -92,13 +91,31 @@ services:
       timeout: 5s
       retries: 5
 
-  jenkins-agent-image:
+  jenkins-agent:
     image: nt548/jenkins-agent:lts-jdk21
     build:
       context: ./Jenkins
       dockerfile: Dockerfile.agent
+    container_name: jenkins-agent
+    init: true
+    restart: unless-stopped
+    depends_on:
+      jenkins:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command:
+      - -url
+      - http://host.docker.internal:8080/
+      - -webSocket
+      - -workDir
+      - /home/jenkins/agent
+      - -secret
+      - ${JENKINS_AGENT_SECRET:-}
+      - -name
+      - Lab02-03-pipeline
     profiles:
-      - build-agent
+      - fixed-agent
 
 volumes:
   jenkins_home:

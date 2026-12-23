@@ -103,7 +103,7 @@ REMOTE_SETUP
 echo "Copying Compose files to $REMOTE_DIR..."
 ssh "${SSH_OPTS[@]}" "$REMOTE" "mkdir -p '$REMOTE_DIR'"
 
-rsync -avz --delete \
+rsync -avz --delete --exclude='.env' \
   -e "ssh -i $(printf '%q' "$SSH_KEY_PATH") -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
   "$COMPOSE_DIR/" \
   "$REMOTE:$REMOTE_DIR/"
@@ -120,10 +120,20 @@ ssh "${SSH_OPTS[@]}" "$REMOTE" 'bash -s' <<'REMOTE_DEPLOY'
 set -Eeuo pipefail
 cd "$HOME/lab2/03/pipeline"
 
+if [[ ! -e .env ]]; then
+  install -m 600 /dev/null .env
+fi
+chmod 600 .env
+
 docker compose config -q
 docker compose build jenkins
-docker compose --profile build-agent build jenkins-agent-image
+docker compose --profile fixed-agent build jenkins-agent
 docker compose up -d --remove-orphans
+
+if grep -qE '^JENKINS_AGENT_SECRET=.+$' .env; then
+  docker compose --profile fixed-agent up -d jenkins-agent
+fi
+
 docker compose ps
 REMOTE_DEPLOY
 
