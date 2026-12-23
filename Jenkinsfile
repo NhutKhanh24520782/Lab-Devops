@@ -1,5 +1,7 @@
 pipeline {
-    agent 'Lab02-03-pipeline'
+    agent {
+        label 'Lab02-03-pipeline'
+    }
 
     parameters {
         choice(
