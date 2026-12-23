@@ -55,7 +55,7 @@ resource "aws_instance" "public" {
   associate_public_ip_address = true
 
   ebs_optimized = true
-  monitoring    = false
+  monitoring    = true
 
   # Enforce IMDSv2
   metadata_options {
@@ -98,7 +98,7 @@ resource "aws_instance" "private" {
   associate_public_ip_address = false
 
   ebs_optimized = true
-  monitoring    = false
+  monitoring    = true
 
   # Enforce IMDSv2
   metadata_options {
