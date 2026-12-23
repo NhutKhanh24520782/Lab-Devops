@@ -162,23 +162,7 @@ pipeline {
             }
         }
 
-        stage('Validate Kubernetes Manifests') {
-            when {
-                expression { params.DEPLOY_MODE == 'deploy' }
-            }
-            steps {
-                sh '''#!/usr/bin/env bash
-                    set -euo pipefail
-
-                    kubectl kustomize "$KUSTOMIZE_DIR" \
-                        > "$WORKSPACE/kube-output.yaml"
-
-                    kubectl apply \
-                        --dry-run=client \
-                        -f "$WORKSPACE/kube-output.yaml"
-                '''
-            }
-        }
+        
 
         stage('Trivy Configuration Scan') {
             when {
@@ -313,6 +297,24 @@ REMOTE
                         kubectl get nodes
                     '''
                 }
+            }
+        }
+
+        stage('Validate Kubernetes Manifests') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+
+                    kubectl kustomize "$KUSTOMIZE_DIR" \
+                        > "$WORKSPACE/kube-output.yaml"
+
+                    kubectl apply \
+                        --dry-run=client \
+                        -f "$WORKSPACE/kube-output.yaml"
+                '''
             }
         }
 
