@@ -162,6 +162,48 @@ pipeline {
             }
         }
 
+        stage('Build and Push Images to Docker Hub') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''#!/usr/bin/env bash
+                        set -euo pipefail
+                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
+
+                        MS="$WORKSPACE/lab2/03/microservices"
+
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                            --username "$DOCKERHUB_USER" \
+                            --password-stdin
+
+                        docker build --target final \
+                            -t "docker.io/$DOCKERHUB_NAMESPACE/voting-vote:$BUILD_NUMBER" \
+                            -f "$MS/vote/Dockerfile" "$MS/vote"
+
+                        docker build \
+                            -t "docker.io/$DOCKERHUB_NAMESPACE/voting-result:$BUILD_NUMBER" \
+                            -f "$MS/result/Dockerfile" "$MS/result"
+
+                        docker build \
+                            -t "docker.io/$DOCKERHUB_NAMESPACE/voting-worker:$BUILD_NUMBER" \
+                            -f "$MS/worker/Dockerfile" "$MS/worker"
+
+                        docker push "docker.io/$DOCKERHUB_NAMESPACE/voting-vote:$BUILD_NUMBER"
+                        docker push "docker.io/$DOCKERHUB_NAMESPACE/voting-result:$BUILD_NUMBER"
+                        docker push "docker.io/$DOCKERHUB_NAMESPACE/voting-worker:$BUILD_NUMBER"
+                    '''
+                }
+            }
+        }
+
 
         stage('Install or Check K3s on Private EC2') {
             when {
@@ -316,6 +358,18 @@ REMOTE
                     set -euo pipefail
 
                     kubectl apply -k "$KUSTOMIZE_DIR"
+
+                    kubectl set image -n "$K8S_NAMESPACE" \
+                        deployment/vote \
+                        vote="docker.io/$DOCKERHUB_NAMESPACE/voting-vote:$BUILD_NUMBER"
+
+                    kubectl set image -n "$K8S_NAMESPACE" \
+                        deployment/result \
+                        result="docker.io/$DOCKERHUB_NAMESPACE/voting-result:$BUILD_NUMBER"
+
+                    kubectl set image -n "$K8S_NAMESPACE" \
+                        deployment/worker \
+                        worker="docker.io/$DOCKERHUB_NAMESPACE/voting-worker:$BUILD_NUMBER"
 
                     for deployment in db redis vote result worker; do
                         kubectl rollout status "deployment/$deployment" \
