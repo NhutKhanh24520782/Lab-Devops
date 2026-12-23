@@ -1,6 +1,11 @@
 pipeline {
     agent {
-        label 'Lab02-03-pipeline'
+        docker {
+            label 'Lab02-03-pipeline'
+            image 'nt548/jenkins-agent:latest'
+            args '-v /var/run/docker.sock:/var/run/docker.sock'
+            reuseNode false
+        }
     }
 
     parameters {
