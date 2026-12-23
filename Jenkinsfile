@@ -1,28 +1,30 @@
 pipeline {
-    agent any
+    agent "Lab02-03-pipeline"
+
+    parameters {
+        choice(
+            name: 'DEPLOY_MODE',
+            choices: ['deploy', 'skip'],
+            description: 'Cài/kiểm tra K3s và triển khai ứng dụng'
+        )
+        string(
+            name: 'K3S_VERSION',
+            defaultValue: '',
+            description: 'Để trống dùng stable; hoặc nhập phiên bản, ví dụ v1.32.5+k3s1'
+        )
+    }
 
     environment {
-        // AWS
-        AWS_REGION       = 'us-east-1'
-        EKS_CLUSTER_NAME = 'nt548-lab-cluster'
+        AWS_REGION = 'ap-southeast-1'
 
-        // Directories
-        TERRAFORM_DIR         = 'lab2/03/terraform'
-        MICROSERVICES_DIR     = 'lab2/03/microservices'
-        K8S_NAMESPACE_DIR     = 'lab2/03/kubernetes/namespace'
-        K8S_BASE_DIR          = 'lab2/03/kubernetes/base'
-        K8S_OVERLAY_DIR       = 'lab2/03/kubernetes/overlays/'
+        TF_DIR = 'lab2/03/terraform'
+        KUBERNETES_DIR = 'lab2/03/kubernetes'
+        KUSTOMIZE_DIR = 'lab2/03/kubernetes/overlays'
+        K8S_NAMESPACE = 'microservices'
+        KUBECONFIG = "${WORKSPACE}/.kube/config"
 
-        K8S_NAMESPACE = 'lab02'
-
-        // ECR
-        ECR_REPOSITORY_PREFIX = 'online-boutique'
-        IMAGE_TAG = "${BUILD_NUMBER}"
-
-        // SonarQube
-        SONARQUBE_SERVER   = 'SonarQube'
-        SONAR_PROJECT_KEY  = 'NT548-Lab02'
-        SONAR_SCANNER_TOOL = 'SonarQubeScanner'
+        SONAR_PROJECT_KEY = 'NT548-VotingApp'
+        SONAR_PROJECT_NAME = 'Voting-App'
     }
 
     options {
@@ -33,392 +35,347 @@ pipeline {
     }
 
     stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
 
-        // =====================================================
-        // PHASE 1: CONTINUOUS INTEGRATION
-        // =====================================================
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
 
-        stage('CI - Continuous Integration') {
-            stages {
+                    test -f "$TF_DIR/backend.tf"
+                    test -f "$TF_DIR/main.tf"
+                    test -f "$KUSTOMIZE_DIR/kustomization.yaml"
+                '''
+            }
+        }
 
-                // 1. CHECKOUT
-                stage('Checkout') {
-                    steps {
-                        checkout scm
-
-                        sh '''
-                            set -eu
-
-                            echo "Repository: $(pwd)"
-                            echo "Commit: $(git rev-parse --short HEAD)"
-
-                            test -d "$TERRAFORM_DIR"
-                            test -f "$MICROSERVICES_DIR/docker-compose.yaml"
-                            test -d "$K8S_NAMESPACE_DIR"
-                            test -d "$K8S_BASE_DIR"
-                            test -f "$K8S_OVERLAY_DIR/kustomization.yaml"
-                        '''
+        stage('Validate Parameters') {
+            steps {
+                script {
+                    if (params.K3S_VERSION?.trim() &&
+                        !(params.K3S_VERSION ==~ /v?\d+\.\d+\.\d+\+k3s\d+/)) {
+                        error('K3S_VERSION không hợp lệ. Ví dụ: v1.32.5+k3s1')
                     }
                 }
+            }
+        }
 
-                // 2. TERRAFORM VALIDATION
-                stage('Terraform Validate & Plan') {
-                    steps {
-                        dir("${TERRAFORM_DIR}") {
-                            withCredentials([
-                                string(
-                                    credentialsId: 'TF_STATE_BUCKET',
-                                    variable: 'TF_STATE_BUCKET'
-                                )
-                            ]) {
-                                sh '''
-                                    set -e
+        stage('Terraform Init and Read Existing State') {
+            steps {
+                withCredentials([
+                    amazonWebServices(
+                        credentialsId: 'aws-credentials',
+                        accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                        secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                    ),
+                    string(
+                        credentialsId: 'tf-state-bucket',
+                        variable: 'TF_STATE_BUCKET'
+                    )
+                ]) {
+                    sh '''#!/usr/bin/env bash
+                        set -euo pipefail
 
-                                    if [ -n "$TF_STATE_BUCKET" ]; then
-                                        terraform init \
-                                            -backend-config="bucket=$TF_STATE_BUCKET"
-                                    else
-                                        terraform init
-                                    fi
-                                '''
-                            }
-                        }
+                        cd "$TF_DIR"
+
+                        if [[ -z "$TF_STATE_BUCKET" ]]; then
+                            echo "Chưa cấu hình credential tf-state-bucket." >&2
+                            exit 1
+                        fi
+
+                        terraform fmt -check -recursive
+                        terraform init -input=false \
+                            -reconfigure \
+                            -backend-config="bucket=$TF_STATE_BUCKET"
+                        terraform validate
+
+                        PUBLIC_IP="$(terraform output -raw public_ec2_public_ip)"
+                        PRIVATE_IP="$(terraform output -raw private_ec2_private_ip)"
+
+                        if [[ -z "$PUBLIC_IP" || -z "$PRIVATE_IP" ]]; then
+                            echo "Không đọc được IP EC2 từ Terraform state." >&2
+                            exit 1
+                        fi
+
+                        mkdir -p "$WORKSPACE/.deployment"
+                        chmod 700 "$WORKSPACE/.deployment"
+                        printf '%s' "$PUBLIC_IP" > "$WORKSPACE/.deployment/public_ip"
+                        printf '%s' "$PRIVATE_IP" > "$WORKSPACE/.deployment/private_ip"
+
+                        echo "Đã đọc IP EC2 từ Terraform state."
+                    '''
+                }
+            }
+        }
+
+        stage('Checkov Scan') {
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+
+                    checkov -d "$TF_DIR" \
+                        --config-file "$TF_DIR/.checkov.yml"
+                '''
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                script {
+                    def scannerHome = tool(
+                        name: 'SonarQubeScanner',
+                        type: 'hudson.plugins.sonar.SonarRunnerInstallation'
+                    )
+
+                    withSonarQubeEnv('SonarQube') {
+                        sh """
+                            "${scannerHome}/bin/sonar-scanner" \\
+                                -Dsonar.projectKey=${SONAR_PROJECT_KEY} \\
+                                -Dsonar.projectName=${SONAR_PROJECT_NAME} \\
+                                -Dsonar.projectBaseDir=${WORKSPACE}/${KUBERNETES_DIR} \\
+                                -Dsonar.sources=. \\
+                                -Dsonar.sourceEncoding=UTF-8
+                        """
                     }
                 }
+            }
+        }
 
-                // 3. VALIDATE DOCKER COMPOSE & KUSTOMIZE
-                stage('Build Configuration Validation') {
-                    steps {
-                        script  {
-                             withEnv([
-                                'IMAGE_PREFIX=',
-                                'IMAGE_TAG=test'
-                            ]){
-                                sh '''
-                                set -eu
-
-                                docker compose \
-                                    -f "$MICROSERVICES_DIR/docker-compose.yaml" \
-                                    build
-
-                                echo "Configuration validation passed."
-                            '''
-                            }
-                        }
+        stage('SonarQube Quality Gate') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate(abortPipeline: true)
+                        echo "Quality Gate: ${qualityGate.status}"
                     }
                 }
+            }
+        }
 
-                // 4. SONARQUBE ANALYSIS
-                stage('SonarQube Analysis') {
-                    steps {
-                        script {
-                            def scannerHome = tool name: "${SONAR_SCANNER_TOOL}",
-                                                type: 'hudson.plugins.sonar.SonarRunnerInstallation'
+        stage('Validate Kubernetes Manifests') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
 
-                            withSonarQubeEnv("${SONARQUBE_SERVER}") {
-                                sh """
-                                    set -eu
+                    kubectl kustomize "$KUSTOMIZE_DIR" \
+                        > "$WORKSPACE/kube-output.yaml"
 
-                                    echo "Starting SonarQube Analysis..."
+                    kubectl apply \
+                        --dry-run=client \
+                        -f "$WORKSPACE/kube-output.yaml"
+                '''
+            }
+        }
 
-                                    "${scannerHome}/bin/sonar-scanner" \
-                                        -Dsonar.projectKey="${SONAR_PROJECT_KEY}" \
-                                        -Dsonar.projectName="Online Boutique" \
-                                        -Dsonar.projectBaseDir="${MICROSERVICES_DIR}" \
-                                        -Dsonar.sources=. \
-                                        -Dsonar.sourceEncoding=UTF-8
+        stage('Trivy Configuration Scan') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
 
-                                    echo "SonarQube Analysis completed."
-                                """
-                            }
-                        }
-                    }
-                }
+                    trivy config \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$TF_DIR"
 
-                // 5. QUALITY GATE
-                stage('SonarQube Quality Gate') {
-                    steps {
-                        timeout(time: 5, unit: 'MINUTES') {
-                            waitForQualityGate abortPipeline: true
-                        }
-                    }
-                }
+                    trivy config \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$KUBERNETES_DIR"
+                '''
+            }
+        }
 
-                // 6. BUILD IMAGES
-                stage('Build Microservices Images') {
-                    steps {
-                        sh '''
-                            set -eu
+        stage('Install or Check K3s on Private EC2') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'ec2-ssh-key',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    withEnv(["K3S_VERSION=${params.K3S_VERSION ?: ''}"]) {
+                        sh '''#!/usr/bin/env bash
+                            set -euo pipefail
 
-                            AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
-                                --query Account \
-                                --output text)
+                            PUBLIC_IP="$(cat "$WORKSPACE/.deployment/public_ip")"
+                            PRIVATE_IP="$(cat "$WORKSPACE/.deployment/private_ip")"
 
-                            export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-                            export ECR_REPOSITORY_PREFIX
-                            export IMAGE_TAG
+                            SSH_OPTS=(
+                                -i "$SSH_KEY"
+                                -o IdentitiesOnly=yes
+                                -o BatchMode=yes
+                                -o ConnectTimeout=10
+                                -o StrictHostKeyChecking=accept-new
+                            )
 
-                            docker compose \
-                                -f "$MICROSERVICES_DIR/docker-compose.yaml" \
-                                build
-                        '''
-                    }
-                }
+                            echo "Kiểm tra SSH tới private EC2 qua bastion..."
+                            ssh "${SSH_OPTS[@]}" \
+                                -J "ubuntu@$PUBLIC_IP" \
+                                "ubuntu@$PRIVATE_IP" \
+                                true
 
-                // 7. TRIVY CONFIGURATION SCAN
-                stage('Trivy IaC Scan') {
-                    steps {
-                        sh '''
-                            set -eu
+                            echo "Cài K3s nếu service chưa hoạt động..."
+                            ssh "${SSH_OPTS[@]}" \
+                                -J "ubuntu@$PUBLIC_IP" \
+                                "ubuntu@$PRIVATE_IP" \
+                                "K3S_VERSION='$K3S_VERSION' bash -s" <<'REMOTE'
+                            set -euo pipefail
 
-                            for target in \
-                                "$TERRAFORM_DIR" \
-                                "$K8S_NAMESPACE_DIR" \
-                                "$K8S_BASE_DIR" \
-                                "$K8S_OVERLAY_DIR"
-                            do
-                                echo "Scanning configuration: $target"
+                            if ! command -v curl >/dev/null 2>&1; then
+                                sudo apt-get update
+                                sudo apt-get install -y curl
+                            fi
 
-                                trivy config \
-                                    --severity HIGH,CRITICAL \
-                                    --exit-code 1 \
-                                    "$target"
-                            done
-                        '''
-                    }
-                }
+                            if ! sudo systemctl is-active --quiet k3s; then
+                                if [[ -n "$K3S_VERSION" ]]; then
+                                    curl -sfL https://get.k3s.io \
+                                        | sudo env INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - server
+                                else
+                                    curl -sfL https://get.k3s.io \
+                                        | sudo env INSTALL_K3S_CHANNEL=stable sh -s - server
+                                fi
+                            fi
 
-                // 8. TRIVY IMAGE SCAN
-                stage('Trivy Image Scan') {
-                    steps {
-                        sh '''
-                            set -eu
+                            sudo systemctl enable --now k3s
+                            sudo k3s kubectl wait \
+                                --for=condition=Ready \
+                                nodes --all \
+                                --timeout=180s
 
-                            SERVICES="
-                            vote
-                            result
-                            worker
-                            "
-
-                            for service in $SERVICES; do
-
-                                IMAGE="${service}:${IMAGE_TAG}"
-
-                                echo "=========================================="
-                                echo "Scanning local image: $IMAGE"
-                                echo "=========================================="
-
-                                trivy image \
-                                    --severity HIGH,CRITICAL \
-                                    --exit-code 1 \
-                                    "$IMAGE"
-
-                            done
-                        '''
-                    }
-                }
-
-                // 9. PUSH TO ECR
-                // Only executed when all previous CI stages pass.
-                stage('Push Images to ECR') {
-                    steps {
-                        sh '''
-                            set -eu
-
-                            AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
-                                --query Account \
-                                --output text)
-
-                            export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-                            export ECR_REPOSITORY_PREFIX
-                            export IMAGE_TAG
-
-                            echo "Logging in to Amazon ECR..."
-
-                            aws ecr get-login-password \
-                                --region "$AWS_REGION" |
-                            docker login \
-                                --username AWS \
-                                --password-stdin "$ECR_REGISTRY"
-
-                            echo "Pushing microservices images..."
-
-                            docker compose \
-                                -f "$MICROSERVICES_DIR/docker-compose.yaml" \
-                                push
+                            echo "K3s đang hoạt động." 
+REMOTE
                         '''
                     }
                 }
             }
         }
 
-        // =====================================================
-        // PHASE 2: CONTINUOUS DEPLOYMENT
-        // Runs only after CI succeeds.
-        // =====================================================
-
-        stage('CD - Continuous Deployment') {
-
+        stage('Configure kubectl Access') {
             when {
-                expression {
-                    currentBuild.currentResult == 'SUCCESS'
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'ec2-ssh-key',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''#!/usr/bin/env bash
+                        set -euo pipefail
+
+                        PUBLIC_IP="$(cat "$WORKSPACE/.deployment/public_ip")"
+                        PRIVATE_IP="$(cat "$WORKSPACE/.deployment/private_ip")"
+
+                        mkdir -p "$(dirname "$KUBECONFIG")"
+                        chmod 700 "$(dirname "$KUBECONFIG")"
+
+                        SSH_OPTS=(
+                            -i "$SSH_KEY"
+                            -o IdentitiesOnly=yes
+                            -o BatchMode=yes
+                            -o ConnectTimeout=10
+                            -o StrictHostKeyChecking=accept-new
+                        )
+
+                        umask 077
+                        ssh "${SSH_OPTS[@]}" \
+                            -J "ubuntu@$PUBLIC_IP" \
+                            "ubuntu@$PRIVATE_IP" \
+                            'sudo cat /etc/rancher/k3s/k3s.yaml' \
+                            > "$KUBECONFIG"
+
+                        sed -i \
+                            "s#https://127.0.0.1:6443#https://${PRIVATE_IP}:6443#g" \
+                            "$KUBECONFIG"
+                        chmod 600 "$KUBECONFIG"
+
+                        grep -Fq "server: https://${PRIVATE_IP}:6443" "$KUBECONFIG"
+                        kubectl get nodes
+                    '''
                 }
             }
+        }
 
-            stages {
+        stage('Deploy Microservices') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
 
-                // 1. TERRAFORM APPLY
-                stage('Terraform Apply') {
-                    steps {
-                        dir("${TERRAFORM_DIR}") {
-                            sh '''
-                                set -eu
+                    kubectl apply -k "$KUSTOMIZE_DIR"
 
-                                test -f tfplan
+                    kubectl rollout status deployment/vote \
+                        -n "$K8S_NAMESPACE" \
+                        --timeout=300s
 
-                                terraform apply \
-                                    -input=false \
-                                    -auto-approve \
-                                    tfplan
-                            '''
-                        }
-                    }
-                }
+                    kubectl rollout status deployment/result \
+                        -n "$K8S_NAMESPACE" \
+                        --timeout=300s
 
-                // 2. CONFIGURE EKS
-                stage('Configure EKS Access') {
-                    steps {
-                        sh '''
-                            set -eu
+                    kubectl rollout status deployment/worker \
+                        -n "$K8S_NAMESPACE" \
+                        --timeout=300s
+                '''
+            }
+        }
 
-                            aws eks update-kubeconfig \
-                                --region "$AWS_REGION" \
-                                --name "$EKS_CLUSTER_NAME"
+        stage('Verify Deployment') {
+            when {
+                expression { params.DEPLOY_MODE == 'deploy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
 
-                            kubectl get nodes
-                        '''
-                    }
-                }
+                    echo "===== Nodes ====="
+                    kubectl get nodes -o wide
 
-                // 3. DEPLOY NAMESPACE
-                stage('Deploy Kubernetes Namespace') {
-                    steps {
-                        sh '''
-                            set -eu
+                    echo "===== Pods ====="
+                    kubectl get pods -n "$K8S_NAMESPACE" -o wide
 
-                            kubectl apply -f "$K8S_NAMESPACE_DIR/"
+                    echo "===== Services ====="
+                    kubectl get svc -n "$K8S_NAMESPACE"
 
-                            kubectl get namespace "$K8S_NAMESPACE"
-                        '''
-                    }
-                }
+                    echo "===== PVC ====="
+                    kubectl get pvc -n "$K8S_NAMESPACE"
 
-                // 4. UPDATE KUSTOMIZE IMAGES
-                stage('Update Kustomize Images') {
-                    steps {
-                        sh '''
-                            set -eu
-
-                            AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
-                                --query Account \
-                                --output text)
-
-                            ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-
-                            SERVICES="
-                            adservice
-                            cartservice
-                            checkoutservice
-                            currencyservice
-                            emailservice
-                            frontend
-                            paymentservice
-                            productcatalogservice
-                            recommendationservice
-                            shippingservice
-                            "
-
-                            cd "$K8S_OVERLAY_DIR"
-
-                            for service in $SERVICES; do
-
-                                echo "Updating image: $service"
-
-                                kustomize edit set image \
-                                    "gcr.io/google-samples/microservices-demo/${service}=${ECR_REGISTRY}/${ECR_REPOSITORY_PREFIX}/${service}:${IMAGE_TAG}"
-
-                            done
-
-                            cd "$WORKSPACE"
-
-                        '''
-                    }
-                }
-
-                // 5. DEPLOY APPLICATION
-                stage('Deploy to EKS') {
-                    steps {
-                        sh '''
-                            set -eu
-
-                            kubectl apply -k "$K8S_OVERLAY_DIR"
-                        '''
-                    }
-                }
-
-                // 6. VERIFY DEPLOYMENT
-                stage('Verify Deployment') {
-                    steps {
-                        sh '''
-                            set -eu
-
-                            kubectl rollout status deployment \
-                                --all \
-                                -n "$K8S_NAMESPACE" \
-                                --timeout=300s
-
-                            echo "========== DEPLOYMENTS =========="
-                            kubectl get deployments -n "$K8S_NAMESPACE"
-
-                            echo "========== PODS =========="
-                            kubectl get pods -n "$K8S_NAMESPACE"
-
-                            echo "========== SERVICES =========="
-                            kubectl get services -n "$K8S_NAMESPACE"
-                        '''
-                    }
-                }
+                    echo "===== Endpoints ====="
+                    kubectl get endpoints -n "$K8S_NAMESPACE"
+                '''
             }
         }
     }
 
-    // =========================================================
-    // POST ACTIONS
-    // =========================================================
-
     post {
         success {
-            echo '''
-            ==========================================
-                CI: SUCCESS
-                CD: SUCCESS
-                ONLINE BOUTIQUE DEPLOYED SUCCESSFULLY
-            ==========================================
-            '''
+            echo 'CI/CD pipeline hoàn tất thành công.'
         }
 
         failure {
-            echo '''
-            ==========================================
-                PIPELINE FAILED
-                Check Jenkins Console Output.
-            ==========================================
-            '''
+            echo 'Pipeline thất bại. Kiểm tra Jenkins Console Output.'
         }
 
         always {
             echo "Build Number: ${BUILD_NUMBER}"
-            echo "Pipeline finished."
+            cleanWs(deleteDirs: true, notFailBuild: true)
         }
     }
 }

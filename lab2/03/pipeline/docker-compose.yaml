@@ -5,44 +5,32 @@ services:
     user: root
     volumes:
       - ./custom-certs:/certs:ro
-      - jenkins-cacerts:/cacerts-volume
+      - jenkins-cacerts:/cacerts
     command: >
       bash -c '
         set -eu
         CA_FILE="/certs/jenkins.crt"
-        TRUSTSTORE="$JAVA_HOME/lib/security/cacerts"
+        TRUSTSTORE="/cacerts/cacerts"
         ALIAS="custom-ca"
         STOREPASS="changeit"
 
-        echo "[INFO] Initializing CA certificate..."
-
-        # Kiểm tra certificate tồn tại và không rỗng
-        if [ ! -s "$CA_FILE" ]; then
-            echo "[ERROR] CA certificate not found or empty: $CA_FILE" >&2
-            exit 1
+        if [ ! -s "$${CA_FILE}" ]; then
+          echo "[ERROR] Certificate missing or empty: $${CA_FILE}" >&2
+          exit 1
         fi
 
-        # Chỉ bỏ qua nếu alias đã tồn tại
-        if keytool -list \
-            -keystore "$TRUSTSTORE" \
-            -storepass "$STOREPASS" \
-            -alias "$ALIAS" >/dev/null 2>&1; then
+        if [ ! -s "$${TRUSTSTORE}" ]; then
+          cp "$${JAVA_HOME}/lib/security/cacerts" "$${TRUSTSTORE}"
+        fi
 
-            echo "[INFO] Certificate alias '$ALIAS' already exists. Skipping."
-
+        if keytool -list -keystore "$${TRUSTSTORE}" \
+            -storepass "$${STOREPASS}" -alias "$${ALIAS}" >/dev/null 2>&1; then
+          echo "[INFO] Certificate alias already exists."
         else
-            echo "[INFO] Importing CA certificate..."
-
-            keytool -importcert \
-                -trustcacerts \
-                -noprompt \
-                -alias "$ALIAS" \
-                -file "$CA_FILE" \
-                -keystore "$TRUSTSTORE" \
-                -storepass "$STOREPASS"
-
-            echo "[SUCCESS] CA certificate imported!"
-        fi  
+          keytool -importcert -trustcacerts -noprompt \
+            -alias "$${ALIAS}" -file "$${CA_FILE}" \
+            -keystore "$${TRUSTSTORE}" -storepass "$${STOREPASS}"
+        fi
       '
 
   # Jenkins CI/CD Server
@@ -68,7 +56,7 @@ services:
 
   # SonarQube
   sonarqube:
-    image: sonarqube:lts-community
+    image: sonarqube:26.12.0.136340-community
     container_name: sonarqube
     restart: unless-stopped
     depends_on:
@@ -80,6 +68,8 @@ services:
       SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonarqube
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: sonar_password
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - sonarqube_data:/opt/sonarqube/data
       - sonarqube_extensions:/opt/sonarqube/extensions
