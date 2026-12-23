@@ -1,5 +1,8 @@
 services:
-  # Initialize Java TrustStore
+  # ---------------------------------------------------------------------------
+  # 1. Khởi tạo Java TrustStore (chạy 1 lần rồi thoát)
+  # Nạp chứng chỉ tùy chỉnh vào volume cacerts để Jenkins tin tưởng HTTPS nội bộ
+  # ---------------------------------------------------------------------------
   cert-init:
     image: jenkins/jenkins:lts-jdk21
     user: root
@@ -19,10 +22,12 @@ services:
           exit 1
         fi
 
+        # Copy truststore gốc của JDK nếu volume chưa có dữ liệu
         if [ ! -s "$${TRUSTSTORE}" ]; then
           cp "$${JAVA_HOME}/lib/security/cacerts" "$${TRUSTSTORE}"
         fi
 
+        # Import chứng chỉ theo alias (idempotent nếu chạy lại)
         if keytool -list -keystore "$${TRUSTSTORE}" \
             -storepass "$${STOREPASS}" -alias "$${ALIAS}" >/dev/null 2>&1; then
           echo "[INFO] Certificate alias already exists."
@@ -33,7 +38,11 @@ services:
         fi
       '
 
-  # Jenkins CI/CD Server
+  # ---------------------------------------------------------------------------
+  # 2. Jenkins Controller
+  # Dùng host network để truy cập trực tiếp port/dịch vụ trên host (lưu ý: không
+  # dùng chung `ports:` khi đã bật `network_mode: host`)
+  # ---------------------------------------------------------------------------
   jenkins:
     build:
       context: ./Jenkins
@@ -41,10 +50,10 @@ services:
     image: nt548/jenkins:lts
     container_name: jenkins
     network_mode: host
+    restart: unless-stopped
     depends_on:
       cert-init:
         condition: service_completed_successfully
-    restart: unless-stopped
     volumes:
       - jenkins_home:/var/jenkins_home
       - jenkins-cacerts:/cacerts:ro
@@ -53,7 +62,9 @@ services:
         -Djavax.net.ssl.trustStore=/cacerts/cacerts
         -Djavax.net.ssl.trustStorePassword=changeit
 
-  # SonarQube
+  # ---------------------------------------------------------------------------
+  # 3. SonarQube Server (phân tích mã nguồn / Quality Gate)
+  # ---------------------------------------------------------------------------
   sonarqube:
     image: sonarqube:26.12.0.136340-community
     container_name: sonarqube
@@ -74,7 +85,9 @@ services:
       - sonarqube_extensions:/opt/sonarqube/extensions
       - sonarqube_logs:/opt/sonarqube/logs
 
-  # PostgreSQL
+  # ---------------------------------------------------------------------------
+  # 4. PostgreSQL cho SonarQube
+  # ---------------------------------------------------------------------------
   sonar-db:
     image: postgres:15-alpine
     container_name: sonar-db
@@ -91,6 +104,10 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---------------------------------------------------------------------------
+  # 5. Jenkins Inbound Agent (profile: fixed-agent)
+  # Chỉ bật khi gọi `--profile fixed-agent`; mount docker.sock để build/push image
+  # ---------------------------------------------------------------------------
   jenkins-agent:
     image: nt548/jenkins-agent:lts-jdk21
     build:
@@ -99,11 +116,17 @@ services:
     container_name: jenkins-agent
     init: true
     restart: unless-stopped
+    profiles:
+      - fixed-agent
     depends_on:
       jenkins:
         condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    group_add:
+      - "${DOCKER_GID}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     command:
       - -url
       - http://host.docker.internal:8080/
@@ -114,12 +137,6 @@ services:
       - ${JENKINS_AGENT_SECRET:-}
       - -name
       - Lab02-03-pipeline
-    profiles:
-      - fixed-agent
-    group_add:
-      - "${DOCKER_GID}"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   jenkins_home:
