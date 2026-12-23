@@ -116,6 +116,10 @@ services:
       - Lab02-03-pipeline
     profiles:
       - fixed-agent
+    group_add:
+      - "${DOCKER_GID}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   jenkins_home:

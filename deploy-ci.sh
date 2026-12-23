@@ -11,6 +11,7 @@ SSH_KEY_PATH="${SSH_KEY_PATH:-}"
 CERT_FILE="$ROOT_DIR/certs/jenkins.crt"
 [[ -s "$CERT_FILE" ]] || die "Certificate not found: $CERT_FILE"
 
+
 usage() {
   echo "Usage: SSH_KEY_PATH=/path/to/key $0 {deploy|destroy}"
 }
@@ -119,6 +120,8 @@ echo "Validating Compose configuration, building Jenkins and agent images..."
 ssh "${SSH_OPTS[@]}" "$REMOTE" 'bash -s' <<'REMOTE_DEPLOY'
 set -Eeuo pipefail
 cd "$HOME/lab2/03/pipeline"
+DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
+export DOCKER_GID
 
 if [[ ! -e .env ]]; then
   install -m 600 /dev/null .env
@@ -127,7 +130,8 @@ chmod 600 .env
 
 docker compose config -q
 docker compose build jenkins
-docker compose --profile fixed-agent up -d jenkins-agent
+# DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)" \
+docker compose --profile fixed-agent up -d --build --force-recreate jenkins-agent
 docker compose up -d --remove-orphans
 
 if grep -qE '^JENKINS_AGENT_SECRET=.+$' .env; then

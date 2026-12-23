@@ -27,6 +27,7 @@ pipeline {
 
         SONAR_PROJECT_KEY = 'NT548-VotingApp'
         SONAR_PROJECT_NAME = 'Voting-App'
+        DOCKERHUB_NAMESPACE = "23520764"
     }
 
     options {
