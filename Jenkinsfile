@@ -191,13 +191,11 @@ pipeline {
 
                             echo "Kiểm tra SSH tới private EC2 qua bastion..."
                             ssh "${SSH_OPTS[@]}" \
-                                -J "ubuntu@$PUBLIC_IP" \
                                 "ubuntu@$PRIVATE_IP" \
                                 true
 
                             echo "Cài K3s nếu service chưa hoạt động..."
                             ssh "${SSH_OPTS[@]}" \
-                                -J "ubuntu@$PUBLIC_IP" \
                                 "ubuntu@$PRIVATE_IP" \
                                 "K3S_VERSION='$K3S_VERSION' bash -s" <<'REMOTE'
                             set -euo pipefail
@@ -261,7 +259,6 @@ REMOTE
 
                         umask 077
                         ssh "${SSH_OPTS[@]}" \
-                            -J "ubuntu@$PUBLIC_IP" \
                             "ubuntu@$PRIVATE_IP" \
                             'sudo cat /etc/rancher/k3s/k3s.yaml' \
                             > "$KUBECONFIG"
