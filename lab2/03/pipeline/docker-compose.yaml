@@ -37,7 +37,7 @@ services:
   jenkins:
     build:
       context: ./Jenkins
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.controller
     image: nt548/jenkins:lts
     container_name: jenkins
     network_mode: host
@@ -91,6 +91,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  jenkins-agent-image:
+    image: nt548/jenkins-agent:lts-jdk21
+    build:
+      context: ./Jenkins
+      dockerfile: Dockerfile.agent
+    profiles:
+      - build-agent
 
 volumes:
   jenkins_home:

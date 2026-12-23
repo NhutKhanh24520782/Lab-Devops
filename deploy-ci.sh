@@ -115,13 +115,14 @@ scp "${SSH_OPTS[@]}" "$CERT_FILE" \
   "$REMOTE:$REMOTE_DIR/custom-certs/jenkins.crt"
 
 
-echo "Validating Compose configuration, building Jenkins, and starting services..."
+echo "Validating Compose configuration, building Jenkins and agent images..."
 ssh "${SSH_OPTS[@]}" "$REMOTE" 'bash -s' <<'REMOTE_DEPLOY'
 set -Eeuo pipefail
 cd "$HOME/lab2/03/pipeline"
 
 docker compose config -q
 docker compose build jenkins
+docker compose --profile build-agent build jenkins-agent-image
 docker compose up -d --remove-orphans
 docker compose ps
 REMOTE_DEPLOY
