@@ -11,7 +11,7 @@ pipeline {
         )
         string(
             name: 'K3S_VERSION',
-            defaultValue: '',
+            defaultValue: 'v1.32.5+k3s1',
             description: 'Để trống dùng stable; hoặc nhập phiên bản, ví dụ v1.32.5+k3s1'
         )
     }
@@ -317,17 +317,40 @@ REMOTE
 
                     kubectl apply -k "$KUSTOMIZE_DIR"
 
-                    kubectl rollout status deployment/vote \
+                    for deployment in db redis vote result worker; do
+                        kubectl rollout status "deployment/$deployment" \
+                            -n "$K8S_NAMESPACE" \
+                            --timeout=300s
+                    done
+
+                    kubectl wait \
+                        --for=condition=Ready pod \
+                        --all \
                         -n "$K8S_NAMESPACE" \
                         --timeout=300s
 
-                    kubectl rollout status deployment/result \
+                    kubectl wait \
+                        --for=jsonpath='{.status.phase}'=Bound \
+                        pvc/postgres-data \
                         -n "$K8S_NAMESPACE" \
                         --timeout=300s
 
-                    kubectl rollout status deployment/worker \
-                        -n "$K8S_NAMESPACE" \
-                        --timeout=300s
+                    for service in db redis vote result; do
+                        endpoints=""
+                        for attempt in $(seq 1 60); do
+                            endpoints="$(kubectl get endpoints "$service" \
+                                -n "$K8S_NAMESPACE" \
+                                -o jsonpath='{.subsets[*].addresses[*].ip}')"
+                            [[ -n "$endpoints" ]] && break
+                            sleep 5
+                        done
+
+                        if [[ -z "$endpoints" ]]; then
+                            echo "Service $service chưa có endpoint Ready." >&2
+                            kubectl describe endpoints "$service" -n "$K8S_NAMESPACE" || true
+                            exit 1
+                        fi
+                    done
                 '''
             }
         }
