@@ -111,13 +111,20 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.action == 'apply'
         run: terraform apply -auto-approve -no-color
 
-      - name: Annotate Terraform outputs
+      - name: Add Terraform outputs table
         if: github.event_name == 'workflow_dispatch' && inputs.action == 'apply'
         run: |
           EC2_ID=$(terraform output -raw public_ec2_id)
           EC2_IP=$(terraform output -raw public_ec2_public_ip)
 
-          echo "::notice title=Terraform outputs::EC2 ID: ${EC2_ID} | Public IP: ${EC2_IP}"
+          {
+            echo "### Terraform outputs"
+            echo ""
+            echo "| Output | Value |"
+            echo "|---|---|"
+            echo "| EC2 Instance ID | \`${EC2_ID}\` |"
+            echo "| EC2 Public IP | \`${EC2_IP}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Terraform Destroy
         if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
