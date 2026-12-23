@@ -1,4 +1,4 @@
-name: "Lab 2 - Deploy Docker Compose to EC2"
+name: "Lab 2-03 - Deploy Docker Compose to EC2"
 
 on:
   # Automatically deploy after Terraform workflow succeeds on main
