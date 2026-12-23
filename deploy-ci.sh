@@ -127,7 +127,7 @@ chmod 600 .env
 
 docker compose config -q
 docker compose build jenkins
-docker compose --profile fixed-agent build jenkins-agent
+docker compose --profile fixed-agent up -d jenkins-agent
 docker compose up -d --remove-orphans
 
 if grep -qE '^JENKINS_AGENT_SECRET=.+$' .env; then
