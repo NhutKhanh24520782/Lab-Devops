@@ -1,0 +1,4 @@
+# Ví dụ biến cho chạy local (không commit terraform.tfvars lên Git)
+aws_profile     = "nhom"
+my_ip           = "1.2.3.4/32"
+public_key_path = "D:/key.pub"
