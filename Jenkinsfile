@@ -21,7 +21,7 @@ pipeline {
 
         TF_DIR = 'lab2/03/terraform'
         KUBERNETES_DIR = 'lab2/03/kubernetes'
-        KUSTOMIZE_DIR = 'lab2/03/kubernetes/overlays'
+        KUSTOMIZE_DIR = 'lab2/03/kubernetes'
         K8S_NAMESPACE = 'microservices'
         KUBECONFIG = "${WORKSPACE}/.kube/config"
 
