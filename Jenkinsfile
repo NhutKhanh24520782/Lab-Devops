@@ -216,6 +216,20 @@ pipeline {
                             fi
 
                             sudo systemctl enable --now k3s
+
+                            for attempt in $(seq 1 60); do
+                                if sudo k3s kubectl get nodes --no-headers 2>/dev/null | grep -q .; then
+                                    break
+                                fi
+                                sleep 5
+                            done
+
+                            if ! sudo k3s kubectl get nodes --no-headers 2>/dev/null | grep -q .; then
+                                sudo systemctl status k3s --no-pager -l || true
+                                sudo journalctl -u k3s -n 100 --no-pager || true
+                                exit 1
+                            fi
+
                             sudo k3s kubectl wait \
                                 --for=condition=Ready \
                                 nodes --all \
