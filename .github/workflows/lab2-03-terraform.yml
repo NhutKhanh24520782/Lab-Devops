@@ -1,4 +1,4 @@
-name: "Lab 2 - Terraform AWS & Checkov"
+name: "Lab 2-03 - Terraform AWS & Checkov"
 
 on:
   push:
