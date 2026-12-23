@@ -65,10 +65,10 @@ pipeline {
         stage('Terraform Init and Read Existing State') {
             steps {
                 withCredentials([
-                    amazonWebServices(
+                    usernamePassword(
                         credentialsId: 'aws-credentials',
-                        accessKeyVariable: 'AWS_ACCESS_KEY_ID',
-                        secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                     ),
                     string(
                         credentialsId: 'tf-state-bucket',
