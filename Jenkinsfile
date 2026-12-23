@@ -6,7 +6,7 @@ pipeline {
     parameters {
         choice(
             name: 'DEPLOY_MODE',
-            choices: ['deploy', 'skip'],
+            choices: ['deploy', 'skip','destroy'],
             description: 'Cài/kiểm tra K3s và triển khai ứng dụng'
         )
         string(
@@ -288,7 +288,9 @@ REMOTE
 
         stage('Configure kubectl Access') {
             when {
-                expression { params.DEPLOY_MODE == 'deploy' }
+                expression {
+                    params.DEPLOY_MODE == 'deploy' || params.DEPLOY_MODE == 'destroy'
+                }
             }
             steps {
                 withCredentials([
@@ -432,6 +434,35 @@ REMOTE
 
                     echo "===== Endpoints ====="
                     kubectl get endpoints -n "$K8S_NAMESPACE"
+                '''
+            }
+        }
+
+        stage('Destroy Microservices App') {
+            when {
+                expression { params.DEPLOY_MODE == 'destroy' }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+
+                    kubectl delete \
+                        deployment/db deployment/redis deployment/vote deployment/result deployment/worker \
+                        service/db service/redis service/vote service/result \
+                        secret/postgres-secret \
+                        -n "$K8S_NAMESPACE" \
+                        --ignore-not-found=true \
+                        --wait=true \
+                        --timeout=300s \
+                        --cascade=foreground
+
+                    kubectl wait \
+                        --for=delete pod \
+                        -l 'app in (db,redis,vote,result,worker)' \
+                        -n "$K8S_NAMESPACE" \
+                        --timeout=300s
+
+                    kubectl get pvc postgres-data -n "$K8S_NAMESPACE"
                 '''
             }
         }
