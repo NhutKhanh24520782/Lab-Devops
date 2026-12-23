@@ -136,6 +136,7 @@ pipeline {
                     withSonarQubeEnv('SonarQube') {
                         sh """
                             "${scannerHome}/bin/sonar-scanner" \\
+                                -Dsonar.host.url=http://host.docker.internal:9000 \\
                                 -Dsonar.projectKey=${SONAR_PROJECT_KEY} \\
                                 -Dsonar.projectName=${SONAR_PROJECT_NAME} \\
                                 -Dsonar.projectBaseDir=${WORKSPACE}/${KUBERNETES_DIR} \\
