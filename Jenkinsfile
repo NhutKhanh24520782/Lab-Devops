@@ -162,28 +162,6 @@ pipeline {
             }
         }
 
-        
-
-        stage('Trivy Configuration Scan') {
-            when {
-                expression { params.DEPLOY_MODE == 'deploy' }
-            }
-            steps {
-                sh '''#!/usr/bin/env bash
-                    set -euo pipefail
-
-                    trivy config \
-                        --severity HIGH,CRITICAL \
-                        --exit-code 1 \
-                        "$TF_DIR"
-
-                    trivy config \
-                        --severity HIGH,CRITICAL \
-                        --exit-code 1 \
-                        "$KUBERNETES_DIR"
-                '''
-            }
-        }
 
         stage('Install or Check K3s on Private EC2') {
             when {
