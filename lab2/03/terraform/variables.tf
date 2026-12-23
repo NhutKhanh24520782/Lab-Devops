@@ -13,6 +13,11 @@ variable "aws_profile" {
 variable "my_ip" {
   description = "IP public được phép SSH vào Public EC2, dạng x.x.x.x/32"
   type        = string
+
+  validation {
+    condition     = can(regex("/32$", var.my_ip)) && can(cidrnetmask(var.my_ip))
+    error_message = "my_ip phải là một IPv4 CIDR hợp lệ với subnet /32, ví dụ 203.0.113.10/32. Hãy kiểm tra secret MY_IP trong GitHub Actions."
+  }
 }
 
 variable "ssh_public_key" {
