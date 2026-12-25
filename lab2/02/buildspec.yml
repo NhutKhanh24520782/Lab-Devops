@@ -1,0 +1,34 @@
+
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - echo "Cai dat cfn-lint va taskcat..."
+      - pip install --no-cache-dir "setuptools<80" cfn-lint taskcat
+
+  pre_build:
+    commands:
+      - echo "Chay cfn-lint kiem tra cu phap va best practices CloudFormation..."
+      - cfn-lint -t templates/*.yaml -i W3002
+
+  build:
+    commands:
+      - |
+        if [ -z "$ARTIFACT_BUCKET" ]; then
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ARTIFACT_BUCKET="lab2-cfn-artifacts-${ACCOUNT_ID}-ap-southeast-1"
+          echo "ARTIFACT_BUCKET chua duoc dat, tu dong dung bucket: $ARTIFACT_BUCKET"
+          aws s3 mb "s3://$ARTIFACT_BUCKET" --region ap-southeast-1 2>/dev/null || true
+        fi
+      - echo "Dong goi nested templates voi aws cloudformation package..."
+      - aws cloudformation package --template-file templates/main.yaml --s3-bucket "$ARTIFACT_BUCKET" --output-template-file packaged.yaml
+      - echo "Chay taskcat de kiem thu trien khai thuc te CloudFormation..."
+      - taskcat test run
+
+artifacts:
+  files:
+    - packaged.yaml
+    - params/prod-params.json

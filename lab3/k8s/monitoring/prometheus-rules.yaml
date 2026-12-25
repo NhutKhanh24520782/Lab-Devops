@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lab3-custom-alert-rules
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: lab3.app.rules
+      rules:
+        - alert: AppDown
+          expr: absent(up{job="api-gateway", namespace="app"} == 1) or up{job="api-gateway", namespace="app"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Ứng dụng api-gateway bị gián đoạn"
+            description: "Target {{ $labels.instance }} trong namespace {{ $labels.namespace }} đang ở trạng thái DOWN hơn 1 phút."
+
+        - alert: AppHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{job="api-gateway", status=~"5.."}[2m]))
+              /
+              sum(rate(http_requests_total{job="api-gateway"}[2m]))
+            ) > 0.05
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Tỉ lệ lỗi HTTP 5xx của api-gateway vượt ngưỡng 5%"
+            description: "Tỉ lệ lỗi 5xx hiện tại là {{ $value | humanizePercentage }} trong 2 phút gần nhất."
+
+    - name: lab3.node.rules
+      rules:
+        - alert: NodeHighCPUUsage
+          expr: (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m]))) * 100 > 80
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node {{ $labels.instance }} sử dụng CPU cao (> 80%)"
+            description: "Mức sử dụng CPU trung bình trên node {{ $labels.instance }} đang là {{ $value | printf \"%.2f\" }}%."

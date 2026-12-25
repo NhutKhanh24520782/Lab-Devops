@@ -1,0 +1,11 @@
+project:
+  name: lab2-cfn-infra
+  regions:
+    - ap-southeast-1
+
+tests:
+  default:
+    template: ./packaged.yaml
+    parameters:
+      MyIp: "1.2.3.4/32"
+      PublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl taskcat-test"

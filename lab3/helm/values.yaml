@@ -1,0 +1,76 @@
+# Helm chart: prometheus-community/kube-prometheus-stack
+# Phien ban chart khuyen nghi: 65.1.1 (kiem tra bang: helm search repo prometheus-community/kube-prometheus-stack)
+# Khong luu token/mat khau truc tiep trong file nay; su dung Kubernetes Secret.
+
+grafana:
+  enabled: true
+  admin:
+    existingSecret: "grafana-admin-secret"
+    userKey: admin-user
+    passwordKey: admin-password
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  grafana.ini:
+    server:
+      root_url: https://grafana.lab3.local
+
+prometheus:
+  prometheusSpec:
+    # Chon ServiceMonitor va PrometheusRule co label release: kube-prometheus-stack
+    serviceMonitorSelectorNilUsesHelmValues: true
+    ruleSelectorNilUsesHelmValues: true
+    retention: 2d
+    externalUrl: https://prometheus.lab3.local
+
+alertmanager:
+  alertmanagerSpec:
+    externalUrl: https://alertmanager.lab3.local
+    # Mount Secret chua Slack Webhook URL va SMTP Password vao /etc/alertmanager/secrets/alertmanager-notifications/
+    secrets:
+      - alertmanager-notifications
+  config:
+    global:
+      resolve_timeout: 5m
+      smtp_smarthost: "smtp.gmail.com:587"
+      smtp_from: "lamkhanhmt2020@gmail.com"
+      smtp_auth_username: "lamkhanhmt2020@gmail.com"
+      smtp_auth_password_file: "/etc/alertmanager/secrets/alertmanager-notifications/smtp_password"
+      smtp_require_tls: true
+    route:
+      group_by: ["alertname", "namespace", "severity"]
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 1h
+      receiver: "slack-and-email"
+      routes:
+        - matchers:
+            - severity =~ "critical|warning"
+          receiver: "slack-and-email"
+    receivers:
+      - name: "slack-and-email"
+        slack_configs:
+          - api_url_file: "/etc/alertmanager/secrets/alertmanager-notifications/slack_webhook_url"
+            channel: "#alerts"
+            send_resolved: true
+            title: "[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}"
+            text: >-
+              {{ range .Alerts }}
+              *Severity:* {{ .Labels.severity }}
+              *Summary:* {{ .Annotations.summary }}
+              *Description:* {{ .Annotations.description }}
+              {{ end }}
+        email_configs:
+          - to: "receiver-email@gmail.com"
+            send_resolved: true
+            headers:
+              Subject: "[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})"
+
+nodeExporter:
+  enabled: true
+
+kubeStateMetrics:
+  enabled: true

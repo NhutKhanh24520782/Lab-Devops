@@ -1,0 +1,6 @@
+{
+  "Parameters": {
+    "MyIp": "113.185.0.0/16",
+    "PublicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINKPZe9YDMr3JhWXT3GlUDtI8sutmcl7aZLzfN3ZLewT"
+  }
+}
